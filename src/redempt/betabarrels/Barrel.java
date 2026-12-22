@@ -128,18 +128,27 @@ public class Barrel {
 		removeFrame();
 		BlockFace face = getFace();
 		Location loc = db.getBlock().getRelative(face).getLocation();
-		ItemFrame frame = (ItemFrame) loc.getWorld().spawnEntity(loc, EntityType.ITEM_FRAME);
-		frame.setVisible(false);
-		frame.setFacingDirection(face.getOppositeFace());
-		updateFrame();
+		// Force the facing before the frame is added: left to itself the server attaches it to
+		// whichever neighbour can hold it, and getFrame() then never finds it
+		ItemFrame frame = loc.getWorld().spawn(loc, ItemFrame.class, f -> {
+			f.setFacingDirection(face, true);
+			f.setVisible(false);
+		});
+		fillFrame(frame);
 		return frame;
 	}
 	
 	public void updateFrame() {
 		ItemFrame frame = getFrame();
 		if (frame == null) {
-			frame = createFrame();
+			createFrame();
+			return;
 		}
+		fillFrame(frame);
+	}
+	
+	// Must not look the frame up or create one, so creating can never recurse
+	private void fillFrame(ItemFrame frame) {
 		ItemStack item = getItem();
 		int count = getCount();
 		if (item == null || count == 0) {
