@@ -50,7 +50,7 @@ public class BarrelListener implements Listener {
 			return;
 		}
 		Barrel barrel = Barrel.getAt(e.getClickedBlock());
-		if (barrel == null) {
+		if (barrel == null || barrel.isVanilla()) {
 			return;
 		}
 		boolean left = e.getAction().toString().startsWith("LEFT");
@@ -68,7 +68,8 @@ public class BarrelListener implements Listener {
 		if (e.getView() instanceof BarrelInventoryView) {
 			return;
 		}
-		if (Barrel.getBarrel(e.getInventory()) != null) {
+		Barrel barrel = Barrel.getBarrel(e.getInventory());
+		if (barrel != null && !barrel.isVanilla()) {
 			e.setCancelled(true);
 		}
 	}
@@ -145,7 +146,10 @@ public class BarrelListener implements Listener {
 		}
 		int count = barrel.getCount();
 		ItemStack item = barrel.getItem();
-		barrel.getInventory().clear();
+		// Only a bulk barrel's placeholder item is cleared; ordinary contents drop as usual
+		if (count > 0) {
+			barrel.getInventory().clear();
+		}
 		ItemFrame frame = barrel.getFrame();
 		if (frame != null) {
 			frame.setItem(null);
@@ -173,7 +177,7 @@ public class BarrelListener implements Listener {
 	public void onHopperMove(InventoryMoveItemEvent e) {
 		if (e.getDestination().getHolder() instanceof HopperMinecart && e.getSource().getHolder() instanceof BlockState) {
 			Barrel barrel = Barrel.getBarrel(e.getSource());
-			if (barrel != null) {
+			if (barrel != null && barrel.getCount() > 0) {
 				e.setCancelled(true);
 			}
 			return;
@@ -182,7 +186,7 @@ public class BarrelListener implements Listener {
 			return;
 		}
 		Barrel dest = Barrel.getBarrel(e.getDestination());
-		if (dest != null) {
+		if (dest != null && !dest.isVanilla()) {
 			e.setCancelled(true);
 			ItemStack item = dest.getItem();
 			ItemStack it = e.getItem().clone();
@@ -198,7 +202,7 @@ public class BarrelListener implements Listener {
 			});
 		}
 		Barrel src = Barrel.getBarrel(e.getSource());
-		if (src == null) {
+		if (src == null || src.getCount() <= 0) {
 			return;
 		}
 		int count = src.getCount();

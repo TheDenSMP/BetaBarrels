@@ -19,6 +19,7 @@ import org.bukkit.event.inventory.InventoryOpenEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
+import org.bukkit.loot.Lootable;
 import redempt.betabarrels.BarrelUseEvent.BarrelAction;
 import redempt.redlib.blockdata.BlockDataManager;
 import redempt.redlib.blockdata.DataBlock;
@@ -161,7 +162,19 @@ public class Barrel {
 		frame.setVisible(false);
 	}
 	
+	// A barrel holding ordinary contents (or unrolled loot) is left to the game until it is emptied
+	public boolean isVanilla() {
+		if (getCount() > 0) {
+			return false;
+		}
+		BlockState state = db.getBlock().getState();
+		return ((Lootable) state).getLootTable() != null || !((InventoryHolder) state).getInventory().isEmpty();
+	}
+	
 	public void interact(Player player, boolean left, boolean shift) {
+		if (isVanilla()) {
+			return;
+		}
 		if (!left && !shift) {
 			insertStack(player);
 			return;
