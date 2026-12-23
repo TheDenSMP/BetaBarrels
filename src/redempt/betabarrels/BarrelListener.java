@@ -54,7 +54,7 @@ public class BarrelListener implements Listener {
 			return;
 		}
 		boolean left = e.getAction().toString().startsWith("LEFT");
-		if (!left && e.getPlayer().isSneaking() && !(barrel.getItem() == null || barrel.getItem().isSimilar(e.getItem()))) {
+		if (!left && e.getPlayer().isSneaking() && e.getItem() != null && !(barrel.getItem() == null || barrel.getItem().isSimilar(e.getItem()))) {
 			return;
 		}
 		barrel.interact(e.getPlayer(), e.getAction().toString().startsWith("LEFT"), e.getPlayer().isSneaking());
@@ -115,8 +115,11 @@ public class BarrelListener implements Listener {
 		if (barrel == null) {
 			return;
 		}
-		barrel.interact(e.getPlayer(), false, e.getPlayer().isSneaking());
 		e.setCancelled(true);
+		// Fires once per hand; the second would report on the empty main hand
+		if (e.getHand() == EquipmentSlot.HAND) {
+			barrel.interact(e.getPlayer(), false, e.getPlayer().isSneaking());
+		}
 	}
 	
 	@EventHandler

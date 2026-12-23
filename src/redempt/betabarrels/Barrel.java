@@ -1,5 +1,7 @@
 package redempt.betabarrels;
 
+import net.md_5.bungee.api.ChatMessageType;
+import net.md_5.bungee.api.chat.TextComponent;
 import org.bukkit.Bukkit;
 import org.bukkit.ChatColor;
 import org.bukkit.Location;
@@ -98,7 +100,12 @@ public class Barrel {
 	
 	public ItemStack getItem() {
 		String prop = db.getString("item");
-		return prop == null ? null : ItemUtils.fromString(prop);
+		if (prop == null) {
+			return null;
+		}
+		// Older versions stored air when an empty barrel was clicked with an empty hand
+		ItemStack item = ItemUtils.fromString(prop);
+		return item.getType() == Material.AIR ? null : item;
 	}
 	
 	public BlockFace getFace() {
@@ -196,15 +203,21 @@ public class Barrel {
 		}
 		ItemStack item = player.getInventory().getItemInMainHand();
 		ItemStack held = getItem();
+		if (item.getType() == Material.AIR) {
+			tell(player, getCount() == 0 ? BetaBarrelsConfig.emptyMessage : BetaBarrelsConfig.contentsMessage);
+			return;
+		}
 		if (held == null || getCount() == 0) {
 			setItem(item);
 			held = item;
 		}
 		if (!item.isSimilar(held)) {
+			tell(player, BetaBarrelsConfig.wrongItemMessage);
 			return;
 		}
 		setCount(getCount() + item.getAmount());
 		player.getInventory().setItemInMainHand(null);
+		tell(player, BetaBarrelsConfig.storedMessage);
 	}
 	
 	public void insertAll(Player player) {
@@ -213,15 +226,21 @@ public class Barrel {
 		}
 		ItemStack item = player.getInventory().getItemInMainHand();
 		ItemStack held = getItem();
+		if (item.getType() == Material.AIR) {
+			tell(player, getCount() == 0 ? BetaBarrelsConfig.emptyMessage : BetaBarrelsConfig.contentsMessage);
+			return;
+		}
 		if (held == null || getCount() == 0) {
 			setItem(item);
 			held = item;
 		}
 		if (!item.isSimilar(held)) {
+			tell(player, BetaBarrelsConfig.wrongItemMessage);
 			return;
 		}
 		int count = ItemUtils.countAndRemove(player.getInventory(), item);
 		setCount(getCount() + count);
+		tell(player, BetaBarrelsConfig.storedMessage);
 	}
 	
 	public void extractOne(Player player) {
@@ -235,6 +254,7 @@ public class Barrel {
 		}
 		setCount(count - 1);
 		ItemUtils.give(player, item);
+		tellTaken(player, item);
 	}
 	
 	public void extractStack(Player player) {
@@ -253,6 +273,27 @@ public class Barrel {
 		}
 		setCount(count - amount);
 		ItemUtils.give(player, item, amount);
+		tellTaken(player, item);
+	}
+	
+	// The barrel forgets its item once empty, so taking the last one has to be told what it was
+	private void tellTaken(Player player, ItemStack item) {
+		send(player, getCount() == 0 ? BetaBarrelsConfig.tookLastMessage : BetaBarrelsConfig.takenMessage, item);
+	}
+	
+	private void tell(Player player, String message) {
+		send(player, message, getItem());
+	}
+	
+	// Action bar, because the item frame label is hidden when the barrel faces into a block
+	private void send(Player player, String message, ItemStack item) {
+		if (message.isEmpty()) {
+			return;
+		}
+		message = ChatColor.translateAlternateColorCodes('&', message)
+				.replace("%count%", FormatUtils.formatLargeInteger(getCount()))
+				.replace("%item%", item == null ? "" : BetaBarrels.getItemName(item));
+		player.spigot().sendMessage(ChatMessageType.ACTION_BAR, TextComponent.fromLegacyText(message));
 	}
 	
 	private boolean fireEvent(Player player, BarrelAction action) {
