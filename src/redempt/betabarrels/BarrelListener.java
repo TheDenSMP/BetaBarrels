@@ -36,10 +36,11 @@ public class BarrelListener implements Listener {
 		if (e.getBlock().getType() != Material.BARREL) {
 			return;
 		}
+		// Copied now: placing uses the item up, so by the next tick the event's stack is empty
+		ItemStack item = e.getItemInHand().clone();
 		Task.syncDelayed(BetaBarrels.plugin, () -> {
 			Barrel barrel = Barrel.getAt(e.getBlock());
 			barrel.createFrame();
-			ItemStack item = e.getItemInHand();
 			BarrelItem.handlePlace(barrel, item);
 		});
 	}
@@ -54,7 +55,7 @@ public class BarrelListener implements Listener {
 			return;
 		}
 		boolean left = e.getAction().toString().startsWith("LEFT");
-		if (!left && e.getPlayer().isSneaking() && !(barrel.getItem() == null || barrel.getItem().isSimilar(e.getItem()))) {
+		if (!left && e.getPlayer().isSneaking() && e.getItem() != null && !(barrel.getItem() == null || barrel.getItem().isSimilar(e.getItem()))) {
 			return;
 		}
 		barrel.interact(e.getPlayer(), e.getAction().toString().startsWith("LEFT"), e.getPlayer().isSneaking());
@@ -115,8 +116,11 @@ public class BarrelListener implements Listener {
 		if (barrel == null) {
 			return;
 		}
-		barrel.interact(e.getPlayer(), false, e.getPlayer().isSneaking());
 		e.setCancelled(true);
+		// Fires once per hand; the second would report on the empty main hand
+		if (e.getHand() == EquipmentSlot.HAND) {
+			barrel.interact(e.getPlayer(), false, e.getPlayer().isSneaking());
+		}
 	}
 	
 	@EventHandler
