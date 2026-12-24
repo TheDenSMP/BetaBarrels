@@ -36,10 +36,11 @@ public class BarrelListener implements Listener {
 		if (e.getBlock().getType() != Material.BARREL) {
 			return;
 		}
+		// Copied now: placing uses the item up, so by the next tick the event's stack is empty
+		ItemStack item = e.getItemInHand().clone();
 		Task.syncDelayed(BetaBarrels.plugin, () -> {
 			Barrel barrel = Barrel.getAt(e.getBlock());
 			barrel.createFrame();
-			ItemStack item = e.getItemInHand();
 			BarrelItem.handlePlace(barrel, item);
 		});
 	}
