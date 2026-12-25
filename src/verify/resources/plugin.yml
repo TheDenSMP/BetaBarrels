@@ -1,0 +1,7 @@
+name: DenBarrelsVerify
+author: BristerMitten
+main: com.densmp.denbarrels.verify.VerifyPlugin
+version: 1.0.0
+api-version: 1.21
+description: Compares barrels DenBarrels moved over with BetaBarrels' database, then stops the server. Only for a copy.
+depend: [DenBarrels, RedLib]

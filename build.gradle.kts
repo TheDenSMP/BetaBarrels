@@ -29,6 +29,13 @@ dependencies {
     testRuntimeOnly("org.xerial:sqlite-jdbc:3.49.1.0")
 }
 
+// A plugin for scripts/verify-migration.sh, never installed on the live server
+val verify: SourceSet by sourceSets.creating
+
+dependencies {
+    "verifyCompileOnly"("io.papermc.paper:paper-api:1.21.11-R0.1-SNAPSHOT")
+}
+
 java {
     toolchain {
         languageVersion.set(JavaLanguageVersion.of(25))
@@ -46,6 +53,16 @@ tasks {
             events("failed")
             exceptionFormat = org.gradle.api.tasks.testing.logging.TestExceptionFormat.FULL
         }
+    }
+
+    val verifyJar by registering(Jar::class) {
+        archiveBaseName.set("DenBarrelsVerify")
+        archiveVersion.set("")
+        from(verify.output)
+    }
+
+    build {
+        dependsOn(verifyJar)
     }
 
     shadowJar {

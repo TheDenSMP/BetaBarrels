@@ -42,4 +42,5 @@ jobs:
         name: DenBarrels
         path: |
           build/libs/DenBarrels.jar
+          build/libs/DenBarrelsVerify.jar
           build/bot-test/server.log
