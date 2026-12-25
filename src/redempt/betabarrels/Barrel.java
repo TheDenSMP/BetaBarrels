@@ -27,15 +27,19 @@ import redempt.redlib.blockdata.BlockDataManager;
 import redempt.redlib.blockdata.DataBlock;
 import redempt.redlib.itemutils.ItemUtils;
 import redempt.redlib.misc.FormatUtils;
+import redempt.redlib.misc.Task;
 
 public class Barrel {
 	
+	private static final long SAVE_INTERVAL = 5 * 60 * 20;
 	private static BlockDataManager manager;
 	
 	public static void init() {
 		BetaBarrels.plugin.getDataFolder().mkdirs();
 		manager = BlockDataManager.createSQLite(BetaBarrels.plugin, BetaBarrels.plugin.getDataFolder().toPath().resolve("barrels.db"), true, true);
 		manager.migrate();
+		// Counts are otherwise only written when their chunk unloads, so a crash would lose hours of changes
+		Task.syncRepeating(BetaBarrels.plugin, manager::save, SAVE_INTERVAL, SAVE_INTERVAL);
 	}
 	
 	public static void save() {
