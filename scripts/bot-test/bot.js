@@ -54,6 +54,10 @@ const T={
  async 'faces into a block'(){const p=at();srv(`setblock ${p.x} ${p.y} ${p.z} barrel[facing=down]`);await sleep(200);await give(1,'clay 9');await slot(1);await right(p);const n=await ask(`positioned ${p.x} ${p.y} ${p.z} if entity @e[type=item_frame,distance=..4]`);return amount(p)},
  async 'leave and come back'(){await setup('clay',30);await slot(8);await left();srv(`tp ${N} ${X} -60 ${Z+3000}`);await sleep(14000);srv(`tp ${N} ${X+2}.5 -60 ${Z}.5`);await sleep(1500);return [await amount(),await label('clay')]},
  async 'fill away leaves no frame item'(){await setup('clay',30);const p=at();srv(`setblock ${p.x} ${p.y} ${p.z} air`);await sleep(700);return ['frame item dropped',await drops('item_frame')]},
+// BetaBarrels gave every barrel an invisible frame, empty or not, with nothing to mark it as ours
+ async 'old empty label, break'(){await setup();const p=at();srv(`summon item_frame ${p.x} ${p.y+1} ${p.z} {Facing:1b,Invisible:1b}`);await sleep(500);await slot(8);await b.dig(b.blockAt(p),true);await sleep(6500);return [await drops('item_frame'),await ask(`positioned ${p.x} ${p.y+1} ${p.z} if entity @e[type=item_frame,distance=..1]`)]},
+ async 'old empty label, store'(){await setup();const p=at();srv(`summon item_frame ${p.x} ${p.y+1} ${p.z} {Facing:1b,Invisible:1b}`);await sleep(500);await give(1,'clay 12');await slot(1);await right(p);return [await amount(),await label('clay')]},
+ async 'old label on ordinary barrel, break'(){const p=at();srv(`setblock ${p.x} ${p.y} ${p.z} barrel[facing=up]{Items:[{Slot:0b,id:"spruce_log",count:1}]}`,`summon item_frame ${p.x} ${p.y+1} ${p.z} {Facing:1b,Invisible:1b,Item:{id:"spruce_log",components:{custom_name:"82x Spruce Log"}}}`);await sleep(700);await slot(8);await b.dig(b.blockAt(p),true);await sleep(400);return await ask(`positioned ${p.x} ${p.y+1} ${p.z} if entity @e[type=item_frame,distance=..1]`)},
 }
 const EXPECTED={
  'store and count':[30,true,0],'store more':94,'sneak stores all':[222,0],'sneak stores all in empty':[128,0],
@@ -63,6 +67,7 @@ const EXPECTED={
  'hopper minecart out':[0,10],'tnt':['barrel item',true,'loose clay',false],
  'vanilla contents left alone':'7diamond,2dirt','loot barrel left alone':true,'click label':[1,34,true],
  'faces into a block':9,'leave and come back':[29,true],'fill away leaves no frame item':['frame item dropped',false],
+ 'old empty label, break':[false,false],'old empty label, store':[12,true],'old label on ordinary barrel, break':false,
 }
 const PARTS=3
 let failed=0
