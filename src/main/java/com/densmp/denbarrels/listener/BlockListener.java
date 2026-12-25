@@ -99,6 +99,6 @@ public class BlockListener implements Listener {
   }
 
   private boolean isBulk(Block block) {
-    return barrels.isBulk(block);
+    return barrels.state(block).isBulk();
   }
 }

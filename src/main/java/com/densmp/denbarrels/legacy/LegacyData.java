@@ -40,7 +40,7 @@ record LegacyData(Map<ChunkKey, List<Entry>> chunks) {
         }
       }
     }
-    return new LegacyData(chunks);
+    return new LegacyData(Map.copyOf(chunks));
   }
 
   /** Reads one chunk's {@code {"x y z": {"item": ..., "count": ...}}}, skipping empty barrels. */
@@ -61,6 +61,6 @@ record LegacyData(Map<ChunkKey, List<Entry>> chunks) {
               data.get("item").getAsString(),
               data.get("count").getAsLong()));
     }
-    return entries;
+    return List.copyOf(entries);
   }
 }

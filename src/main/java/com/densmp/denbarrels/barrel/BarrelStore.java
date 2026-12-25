@@ -38,16 +38,18 @@ public class BarrelStore {
     return block.getState(false) instanceof Barrel barrel ? Optional.of(barrel) : Optional.empty();
   }
 
-  /** What the barrel holds in bulk. Empty for an empty or ordinary barrel. */
-  public Optional<Contents> contents(Block block) {
-    return barrel(block).flatMap(this::contents).filter(contents -> contents.count() > 0);
+  /** What the block is now. */
+  public BarrelState state(Block block) {
+    return barrel(block).map(this::state).orElseGet(BarrelState.NotBarrel::new);
   }
 
-  private Optional<Contents> contents(Barrel barrel) {
+  private BarrelState state(Barrel barrel) {
     PersistentDataContainer data = barrel.getPersistentDataContainer();
     byte[] stored = data.get(itemKey, PersistentDataType.BYTE_ARRAY);
     if (stored == null) {
-      return Optional.empty();
+      return barrel.hasLootTable() || !barrel.getInventory().isEmpty()
+          ? new BarrelState.Ordinary()
+          : new BarrelState.Empty();
     }
     ItemStack item = ItemStack.deserializeBytes(stored);
     long count = data.getOrDefault(reserveKey, PersistentDataType.LONG, 0L);
@@ -56,18 +58,9 @@ public class BarrelStore {
         count += slot.getAmount();
       }
     }
-    return Optional.of(new Contents(item, count));
-  }
-
-  /**
-   * Whether the game should treat this as a normal barrel: it has loot nobody has rolled yet, or
-   * was filled before it could be a bulk barrel. Once emptied it becomes one.
-   */
-  public boolean isOrdinary(Block block) {
-    return barrel(block)
-        .filter(barrel -> !barrel.getPersistentDataContainer().has(itemKey))
-        .filter(barrel -> barrel.hasLootTable() || !barrel.getInventory().isEmpty())
-        .isPresent();
+    return count > 0
+        ? new BarrelState.Stocked(new Contents(item, count))
+        : new BarrelState.Reserved(item);
   }
 
   /** Replaces what the barrel holds. */
@@ -75,11 +68,10 @@ public class BarrelStore {
     barrel(block).ifPresent(barrel -> write(barrel, contents));
   }
 
-  /** Makes the barrel an empty one. */
+  /** Makes a bulk barrel an empty one. An ordinary barrel is left as it is. */
   public void clear(Block block) {
     barrel(block)
-        .ifPresent(
-            barrel -> contents(barrel).ifPresent(contents -> write(barrel, contents.withCount(0))));
+        .ifPresent(barrel -> state(barrel).marked().ifPresent(item -> erase(barrel, item)));
   }
 
   /** Lets an empty barrel take this item from a hopper. Undone by {@link #settle} if none comes. */
@@ -94,29 +86,36 @@ public class BarrelStore {
 
   /** Puts the barrel back to one item in the inventory after something was added or taken. */
   public void settle(Block block) {
-    barrel(block)
-        .ifPresent(barrel -> contents(barrel).ifPresent(contents -> write(barrel, contents)));
+    state(block).contents().ifPresentOrElse(held -> set(block, held), () -> clear(block));
+  }
+
+  private void erase(Barrel barrel, ItemStack item) {
+    PersistentDataContainer data = barrel.getPersistentDataContainer();
+    data.remove(itemKey);
+    data.remove(reserveKey);
+    Inventory inventory = barrel.getInventory();
+    for (int slot = 0; slot < inventory.getSize(); slot++) {
+      if (item.isSimilar(inventory.getItem(slot))) {
+        inventory.setItem(slot, null);
+      }
+    }
   }
 
   private void write(Barrel barrel, Contents contents) {
+    ItemStack item = contents.item();
     PersistentDataContainer data = barrel.getPersistentDataContainer();
-    if (contents.count() == 0) {
-      data.remove(itemKey);
-      data.remove(reserveKey);
-    } else {
-      data.set(itemKey, PersistentDataType.BYTE_ARRAY, contents.item().serializeAsBytes());
-      data.set(reserveKey, PersistentDataType.LONG, contents.count() - 1);
-    }
+    data.set(itemKey, PersistentDataType.BYTE_ARRAY, item.serializeAsBytes());
+    data.set(reserveKey, PersistentDataType.LONG, contents.count() - 1);
 
     Inventory inventory = barrel.getInventory();
-    boolean placed = contents.count() == 0;
+    boolean placed = false;
     for (int slot = 0; slot < inventory.getSize(); slot++) {
       ItemStack there = inventory.getItem(slot);
-      boolean free = there == null || there.isEmpty() || contents.item().isSimilar(there);
+      boolean free = there == null || there.isEmpty() || item.isSimilar(there);
       if (!free) {
         continue; // something another plugin put there; it still drops with the barrel
       }
-      inventory.setItem(slot, placed ? null : contents.item());
+      inventory.setItem(slot, placed ? null : item);
       placed = true;
     }
   }

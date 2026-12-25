@@ -5,7 +5,6 @@ import java.util.Optional;
 import java.util.Set;
 import javax.inject.Inject;
 import javax.inject.Singleton;
-import org.bukkit.Material;
 import org.bukkit.World;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
@@ -34,21 +33,16 @@ public class Barrels {
     this.feedback = feedback;
   }
 
-  /** Whether clicks on this block are ours: a barrel that isn't an ordinary one. */
-  public boolean isBulk(Block block) {
-    return block.getType() == Material.BARREL && !store.isOrdinary(block);
+  /** What the block is now. */
+  public BarrelState state(Block block) {
+    return store.state(block);
   }
 
-  /** What the barrel holds, or empty. */
-  public Optional<Contents> contents(Block block) {
-    return store.contents(block);
-  }
-
-  /** Stores the held stack, or everything the player carries that is the same. */
-  public void deposit(Player player, Block block, boolean everything) {
+  /** Stores what the player is holding, or tells them what is in the barrel. */
+  public void deposit(Player player, Block block, Store how) {
     PlayerInventory inventory = player.getInventory();
     ItemStack held = inventory.getItemInMainHand();
-    Optional<Contents> before = store.contents(block);
+    Optional<Contents> before = state(block).contents();
     if (held.isEmpty()) {
       labels.update(block, before); // BetaBarrels left some labels showing items that are gone
       feedback.looked(player, before);
@@ -60,45 +54,63 @@ public class Barrels {
     }
 
     ItemStack item = held.asOne();
-    int moved = 0;
-    if (everything) {
-      for (int slot = 0; slot < inventory.getStorageContents().length; slot++) {
-        ItemStack stack = inventory.getItem(slot);
-        if (item.isSimilar(stack)) {
-          moved += stack.getAmount();
-          inventory.setItem(slot, null);
-        }
-      }
-    } else {
-      moved = held.getAmount();
-      inventory.setItemInMainHand(null);
-    }
-
-    Contents after = new Contents(item, before.map(Contents::count).orElse(0L) + moved);
+    int moved =
+        switch (how) {
+          case HELD -> removeHeld(inventory);
+          case EVERYTHING -> removeAll(inventory, item);
+        };
+    Contents after =
+        before.map(contents -> contents.plus(moved)).orElseGet(() -> new Contents(item, moved));
     write(block, after);
     feedback.stored(player, after);
   }
 
+  private static int removeHeld(PlayerInventory inventory) {
+    int amount = inventory.getItemInMainHand().getAmount();
+    inventory.setItemInMainHand(null);
+    return amount;
+  }
+
+  private static int removeAll(PlayerInventory inventory, ItemStack item) {
+    int amount = 0;
+    for (int slot = 0; slot < inventory.getStorageContents().length; slot++) {
+      ItemStack stack = inventory.getItem(slot);
+      if (item.isSimilar(stack)) {
+        amount += stack.getAmount();
+        inventory.setItem(slot, null);
+      }
+    }
+    return amount;
+  }
+
   /** Gives the player one item, or a stack. */
-  public void withdraw(Player player, Block block, boolean stack) {
-    Contents before = store.contents(block).orElse(null);
+  public void withdraw(Player player, Block block, Take take) {
+    Contents before = state(block).contents().orElse(null);
     if (before == null) {
       return; // usually someone breaking an empty barrel
     }
-    int amount = (int) Math.min(stack ? before.item().getMaxStackSize() : 1, before.count());
-    Contents after = before.withCount(before.count() - amount);
-    write(block, after);
+    ItemStack item = before.item();
+    int wanted =
+        switch (take) {
+          case ONE -> 1;
+          case STACK -> item.getMaxStackSize();
+        };
+    int amount = (int) Math.min(wanted, before.count());
+    Optional<Contents> left = before.minus(amount);
+    left.ifPresentOrElse(contents -> store.set(block, contents), () -> store.clear(block));
+    labels.update(block, left);
     player
         .getInventory()
-        .addItem(before.item().asQuantity(amount))
+        .addItem(item.asQuantity(amount))
         .values()
-        .forEach(left -> player.getWorld().dropItem(player.getLocation(), left));
-    feedback.taken(player, after);
+        .forEach(spilt -> player.getWorld().dropItem(player.getLocation(), spilt));
+    feedback.taken(player, item, left);
   }
 
   /** Fills a barrel placed from an item that held something. */
   public void fill(Block block, Contents contents) {
-    if (isBulk(block) && store.contents(block).isEmpty()) {
+    BarrelState state = state(block);
+    if (state.isBulk() && state.contents().isEmpty()) {
       write(block, contents);
       return;
     }
@@ -117,25 +129,31 @@ public class Barrels {
    * @return false if it held nothing in bulk, so the game should drop it as usual
    */
   public boolean dropFilled(Block block) {
-    Contents contents = store.contents(block).orElse(null);
+    Optional<Contents> contents = state(block).contents();
     labels.remove(block);
     store.clear(block);
-    if (contents == null) {
-      return false;
-    }
-    World world = block.getWorld();
-    world.dropItem(block.getLocation().toCenterLocation(), items.create(contents));
-    return true;
+    contents.ifPresent(
+        held -> {
+          World world = block.getWorld();
+          world.dropItem(block.getLocation().toCenterLocation(), items.create(held));
+        });
+    return contents.isPresent();
   }
 
   /** Whether a hopper may push this in. An empty barrel takes the first thing it is given. */
   public boolean accepts(Block block, ItemStack item) {
-    Optional<Contents> contents = store.contents(block);
-    if (contents.isEmpty()) {
-      store.reserveFor(block, item);
-      return true;
-    }
-    return contents.get().item().isSimilar(item);
+    return switch (state(block)) {
+      case BarrelState.Stocked stocked -> stocked.held().item().isSimilar(item);
+      case BarrelState.Empty ignored -> reserve(block, item);
+      case BarrelState.Reserved ignored -> reserve(block, item);
+      case BarrelState.Ordinary ignored -> true;
+      case BarrelState.NotBarrel ignored -> true;
+    };
+  }
+
+  private boolean reserve(Block block, ItemStack item) {
+    store.reserveFor(block, item);
+    return true;
   }
 
   /** Counts what a hopper adds or takes, once the game has moved it. */
@@ -153,13 +171,13 @@ public class Barrels {
     for (Block block : blocks) {
       if (block.getWorld().isChunkLoaded(block.getX() >> 4, block.getZ() >> 4)) {
         store.settle(block);
-        labels.update(block, store.contents(block));
+        labels.update(block, state(block).contents());
       }
     }
   }
 
   private void write(Block block, Contents contents) {
     store.set(block, contents);
-    labels.update(block, store.contents(block));
+    labels.update(block, state(block).contents());
   }
 }

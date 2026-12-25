@@ -25,6 +25,9 @@ Remove `BetaBarrels.jar` and `RedLib.jar` but keep `plugins/BetaBarrels/barrels.
 Each chunk's barrels move over the first time it loads, and the chunk remembers it was done. Barrel
 items broken under BetaBarrels still work.
 
+Rehearse it first on a copy: `scripts/verify-migration.sh <copy> RedLib.jar` moves every barrel over
+and compares each with the old database. See the top of the script.
+
 ## Build
 
 JDK 25. `./gradlew build` makes `build/libs/DenBarrels.jar`. `scripts/bot-test.sh` boots Paper and has

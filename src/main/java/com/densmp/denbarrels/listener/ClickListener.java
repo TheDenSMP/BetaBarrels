@@ -2,6 +2,8 @@ package com.densmp.denbarrels.listener;
 
 import com.densmp.denbarrels.barrel.Barrels;
 import com.densmp.denbarrels.barrel.Labels;
+import com.densmp.denbarrels.barrel.Store;
+import com.densmp.denbarrels.barrel.Take;
 import javax.inject.Inject;
 import org.bukkit.GameMode;
 import org.bukkit.block.Block;
@@ -46,7 +48,7 @@ public class ClickListener implements Listener {
         || block == null
         || event.useInteractedBlock() == Result.DENY
         || player.getGameMode() == GameMode.SPECTATOR
-        || !barrels.isBulk(block)) {
+        || !barrels.state(block).isBulk()) {
       return;
     }
 
@@ -59,7 +61,7 @@ public class ClickListener implements Listener {
     }
     event.setCancelled(true);
     if (event.getHand() == EquipmentSlot.HAND) {
-      barrels.deposit(player, block, player.isSneaking());
+      barrels.deposit(player, block, storing(player));
     }
   }
 
@@ -68,7 +70,11 @@ public class ClickListener implements Listener {
     ItemStack held = event.getItem();
     return event.getPlayer().isSneaking()
         && held != null
-        && barrels.contents(block).filter(stored -> !stored.item().isSimilar(held)).isPresent();
+        && barrels
+            .state(block)
+            .contents()
+            .filter(stored -> !stored.item().isSimilar(held))
+            .isPresent();
   }
 
   /** A right-click on the label. */
@@ -82,9 +88,9 @@ public class ClickListener implements Listener {
     Player player = event.getPlayer();
     // fires once per hand
     if (event.getHand() == EquipmentSlot.HAND
-        && barrels.isBulk(block)
+        && barrels.state(block).isBulk()
         && mayUse(player, block, event.getRightClicked().getFacing())) {
-      barrels.deposit(player, block, player.isSneaking());
+      barrels.deposit(player, block, storing(player));
     }
   }
 
@@ -122,15 +128,19 @@ public class ClickListener implements Listener {
   @EventHandler(ignoreCancelled = true)
   public void onOpen(InventoryOpenEvent event) {
     if (event.getInventory().getHolder(false) instanceof org.bukkit.block.Barrel barrel
-        && barrels.isBulk(barrel.getBlock())) {
+        && barrels.state(barrel.getBlock()).isBulk()) {
       event.setCancelled(true);
     }
   }
 
   private void take(Player player, Block block, BlockFace face) {
-    if (barrels.contents(block).isPresent() && mayUse(player, block, face)) {
-      barrels.withdraw(player, block, player.isSneaking());
+    if (barrels.state(block).contents().isPresent() && mayUse(player, block, face)) {
+      barrels.withdraw(player, block, player.isSneaking() ? Take.STACK : Take.ONE);
     }
+  }
+
+  private static Store storing(Player player) {
+    return player.isSneaking() ? Store.EVERYTHING : Store.HELD;
   }
 
   /**

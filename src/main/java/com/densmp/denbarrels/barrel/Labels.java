@@ -115,7 +115,7 @@ public class Labels {
         contents
             .map(
                 held -> {
-                  ItemStack item = held.item().clone();
+                  ItemStack item = held.item();
                   item.editMeta(meta -> meta.displayName(Names.summary(held)));
                   return item;
                 })

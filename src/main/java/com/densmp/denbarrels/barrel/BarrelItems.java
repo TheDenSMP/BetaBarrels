@@ -43,7 +43,7 @@ public class BarrelItems {
     var data = barrel.getPersistentDataContainer();
     byte[] item = data.get(itemKey, PersistentDataType.BYTE_ARRAY);
     Long count = data.get(countKey, PersistentDataType.LONG);
-    if (item == null || count == null) {
+    if (item == null || count == null || count < 1) {
       return LegacyItems.read(data);
     }
     return Optional.of(new Contents(ItemStack.deserializeBytes(item), count));
