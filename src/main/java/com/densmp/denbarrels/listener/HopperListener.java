@@ -40,7 +40,7 @@ public class HopperListener implements Listener {
 
   private Optional<Block> bulkBarrel(Inventory inventory) {
     return inventory.getHolder(false) instanceof Barrel barrel
-        ? Optional.of(barrel.getBlock()).filter(barrels::isBulk)
+        ? Optional.of(barrel.getBlock()).filter(block -> barrels.state(block).isBulk())
         : Optional.empty();
   }
 }

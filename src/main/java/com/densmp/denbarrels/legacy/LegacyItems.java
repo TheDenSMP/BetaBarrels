@@ -30,8 +30,10 @@ public final class LegacyItems {
       return Optional.empty();
     }
     JsonObject stored = JsonParser.parseString(json).getAsJsonObject();
-    return Optional.of(
-        new Contents(parse(stored.get("item").getAsString()), stored.get("count").getAsLong()));
+    long count = stored.get("count").getAsLong();
+    return count < 1
+        ? Optional.empty()
+        : Optional.of(new Contents(parse(stored.get("item").getAsString()), count));
   }
 
   /** One serialized item. */
