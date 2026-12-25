@@ -30,6 +30,7 @@ import org.bukkit.plugin.java.JavaPlugin;
  */
 public class VerifyPlugin extends JavaPlugin {
   private static final int CHUNKS_PER_TICK = 5;
+  private static final String GONE = "gone";
 
   /** A chunk's row: the world, chunk coordinates and barrels. */
   private record Row(String world, int x, int z, JsonObject barrels) {}
@@ -38,6 +39,7 @@ public class VerifyPlugin extends JavaPlugin {
   private Method readItem;
   private int matched;
   private int different;
+  private int gone;
   private int empty;
 
   @Override
@@ -79,6 +81,8 @@ public class VerifyPlugin extends JavaPlugin {
                   + " barrels match, "
                   + different
                   + " differ, "
+                  + gone
+                  + " are no longer barrels, "
                   + empty
                   + " had no count in the old data");
       getServer().shutdown();
@@ -95,7 +99,10 @@ public class VerifyPlugin extends JavaPlugin {
       String where = row.world() + " " + entry.getKey();
       try {
         String problem = compare(row, entry.getKey(), old);
-        if (problem == null) {
+        if (GONE.equals(problem)) {
+          gone++; // the old plugin never forgot barrels removed by commands such as /fill
+          getLogger().info("GONE " + where + ": the block is not a barrel any more");
+        } else if (problem == null) {
           matched++;
         } else {
           different++;
@@ -129,7 +136,7 @@ public class VerifyPlugin extends JavaPlugin {
             .getWorld()
             .getBlockAt(Integer.parseInt(at[0]), Integer.parseInt(at[1]), Integer.parseInt(at[2]));
     if (!(block.getState(false) instanceof Barrel barrel)) {
-      return "wanted " + wanted + ", but there is no barrel";
+      return GONE;
     }
 
     PersistentDataContainer data = barrel.getPersistentDataContainer();

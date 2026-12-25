@@ -4,7 +4,7 @@
 #   scripts/verify-migration.sh <copy> <RedLib.jar>
 # <copy> needs world/ (level.dat, datapacks and the region, entities and poi files holding barrels)
 # and plugins/BetaBarrels/barrels.db. It is not changed. Needs java 25, curl, jq and
-# `./gradlew shadowJar verifyJar` (or the CI artifact). Prints the differences; exits 0 if none.
+# `./gradlew shadowJar verifyJar` (or the CI artifact). Prints the differences and the barrels that are gone; exits 0 if none differ.
 set -uo pipefail
 
 [[ $# == 2 && -d $1/world && -f $1/plugins/BetaBarrels/barrels.db && -f $2 ]] ||
@@ -37,8 +37,8 @@ failed=0
 for pass in first second; do
   (cd "$run" && java -Xmx2G -jar paper.jar nogui < /dev/null > "$pass.log" 2>&1)
   echo "== $pass start"
-  grep -E 'DIFFERENT|VERIFY DONE|Could not|No barrel at|has [0-9]+ filled' "$run/$pass.log" | sed 's/^.*\(INFO\|WARN\|ERROR\)\]: //'
-  grep -qE 'VERIFY DONE: [0-9]+ barrels match, 0 differ' "$run/$pass.log" || failed=1
+  grep -E 'DIFFERENT|GONE |VERIFY DONE|Could not|No barrel at|has [0-9]+ filled' "$run/$pass.log" | sed 's/^.*\(INFO\|WARN\|ERROR\)\]: //'
+  grep -qE 'VERIFY DONE: [0-9]+ barrels match, 0 differ,' "$run/$pass.log" || failed=1
 done
 echo "Full logs: $PWD/$run"
 exit "$failed"
