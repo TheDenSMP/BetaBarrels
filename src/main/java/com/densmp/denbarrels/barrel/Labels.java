@@ -45,13 +45,22 @@ public class Labels {
     return frame.getPersistentDataContainer().has(key) || isFromBetaBarrels(frame);
   }
 
-  /** BetaBarrels didn't mark its frames, but they are invisible and named like "30x Clay". */
+  /**
+   * BetaBarrels didn't mark its frames. They are invisible, and either named like "30x Clay" or, on
+   * an empty barrel, hold nothing. An empty one only counts while it hangs on a barrel or on the
+   * gap one just left, so that invisible frames built elsewhere are left alone.
+   */
   private static boolean isFromBetaBarrels(ItemFrame frame) {
     if (frame.isVisible()) {
       return false;
     }
-    Component name =
-        frame.getItem().hasItemMeta() ? frame.getItem().getItemMeta().displayName() : null;
+    ItemStack item = frame.getItem();
+    if (item.isEmpty()) {
+      Block support = support(frame);
+      return support.getType().isAir()
+          || front(support).filter(face -> face == frame.getFacing()).isPresent();
+    }
+    Component name = item.hasItemMeta() ? item.getItemMeta().displayName() : null;
     return name != null
         && Names.isSummary(PlainTextComponentSerializer.plainText().serialize(name));
   }
