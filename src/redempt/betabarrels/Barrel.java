@@ -17,7 +17,10 @@ import org.bukkit.entity.ItemFrame;
 import org.bukkit.entity.Player;
 import org.bukkit.event.Cancellable;
 import org.bukkit.event.Event;
+import org.bukkit.event.block.Action;
 import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.event.player.PlayerInteractEvent;
+import org.bukkit.inventory.EquipmentSlot;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.InventoryHolder;
 import org.bukkit.inventory.ItemStack;
@@ -33,6 +36,7 @@ public class Barrel {
 	
 	private static final long SAVE_INTERVAL = 5 * 60 * 20;
 	private static BlockDataManager manager;
+	private static boolean askingPermission;
 	
 	public static void init() {
 		BetaBarrels.plugin.getDataFolder().mkdirs();
@@ -300,7 +304,29 @@ public class Barrel {
 		player.spigot().sendMessage(ChatMessageType.ACTION_BAR, TextComponent.fromLegacyText(message));
 	}
 	
+	// Claim plugins such as HuskClaims only look at right-clicks on containers, so left-clicks and
+	// clicks on the label have to be asked about as one
+	private boolean mayOpen(Player player) {
+		PlayerInteractEvent question = new PlayerInteractEvent(player, Action.RIGHT_CLICK_BLOCK,
+				player.getInventory().getItemInMainHand(), getBlock(), getFace(), EquipmentSlot.HAND);
+		askingPermission = true;
+		try {
+			Bukkit.getPluginManager().callEvent(question);
+		} finally {
+			askingPermission = false;
+		}
+		return question.useInteractedBlock() != Event.Result.DENY;
+	}
+	
+	/** Whether the current interact event is only our question, not a real click */
+	public static boolean isAskingPermission() {
+		return askingPermission;
+	}
+	
 	private boolean fireEvent(Player player, BarrelAction action) {
+		if (!mayOpen(player)) {
+			return false;
+		}
 		Event event = new InventoryOpenEvent(new BarrelInventoryView(player, getInventory()));
 		Bukkit.getPluginManager().callEvent(event);
 		if (((Cancellable) event).isCancelled()) {

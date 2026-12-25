@@ -47,7 +47,7 @@ public class BarrelListener implements Listener {
 	
 	@EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
 	public void onInteract(PlayerInteractEvent e) {
-		if (e.getClickedBlock() == null || e.getHand() != EquipmentSlot.HAND) {
+		if (Barrel.isAskingPermission() || e.getClickedBlock() == null || e.getHand() != EquipmentSlot.HAND) {
 			return;
 		}
 		Barrel barrel = Barrel.getAt(e.getClickedBlock());
