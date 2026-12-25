@@ -1,0 +1,6 @@
+name: DenBarrels
+author: BristerMitten
+main: com.densmp.denbarrels.DenBarrels
+version: 1.0.0
+api-version: 1.21
+description: Barrels that hold any amount of one item
