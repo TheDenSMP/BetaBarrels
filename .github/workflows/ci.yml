@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [ "master" ]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+    - uses: actions/checkout@v4
+
+    - uses: actions/setup-java@v4
+      with:
+        java-version: '25'
+        distribution: 'temurin'
+
+    - uses: gradle/actions/setup-gradle@v5
+
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+
+    - name: Build, unit tests and style
+      run: ./gradlew build
+
+    - name: Install the bots
+      run: npm install --no-audit --no-fund
+      working-directory: scripts/bot-test
+
+    - name: Use barrels on a real server
+      run: scripts/bot-test.sh
+
+    - uses: actions/upload-artifact@v4
+      if: always()
+      with:
+        name: DenBarrels
+        path: |
+          build/libs/DenBarrels.jar
+          build/bot-test/server.log

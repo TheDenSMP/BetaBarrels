@@ -1,0 +1,10 @@
+# What a barrel says above the hotbar when it is clicked. MiniMessage formatting.
+# <count> is how many are stored after the click, <item> is the item's name.
+# Set a message to "" to turn it off. A key left out keeps its default.
+
+empty: "<gray>Empty barrel. Right-click it holding an item to store it"
+contents: "<white><count>x <item> <gray>- left-click to take 1, shift + left-click to take a stack"
+stored: "<green>Stored. <white><count>x <item>"
+wrong-item: "<red>This barrel holds <item> <gray>(<count> stored)"
+taken: "<white><count>x <item> <gray>left"
+took-last: "<gray>Barrel is now empty"
